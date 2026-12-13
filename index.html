@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Frame It</title>
+<meta name="description" content="Put the That Game Show Place border or logo on your photos, one at a time or a whole batch.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Frame It">
+<meta name="theme-color" content="#0a2a8a">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<style>
+/* VOICE everyday tool, game-show bright
+   IDEA a game show prop table: big chunky buttons on a stage-blue ground, your photos come out framed like prizes
+   PICTURE the live framed result, large, at the top of the work area
+   COLOUR stage blue #0a2a8a ground, buzzer green #2ecc40, gold #ffd23a accent, white cards
+   TYPE system rounded heavy for buttons + system text
+   LAYOUT phone: header, mode switch, options, big Choose button, results grid, sticky Save all bar */
+:root{--bg:#081f66;--bg2:#0d2f99;--card:#12389e;--ink:#fff;--muted:#c7d4ff;--green:#2ecc40;--green2:#1a8f2a;--gold:#ffd23a;--blue:#2f7dff;--red:#ff4a5e}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Rounded","Segoe UI",system-ui,sans-serif;min-height:100vh;
+  background:radial-gradient(120% 60% at 50% 0%,#1e4fd6 0%,var(--bg) 60%) fixed;overflow-x:clip}
+.wrap{max-width:720px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 14px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 110px) max(16px,env(safe-area-inset-left,0px))}
+header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+header img{width:64px;height:auto;filter:drop-shadow(0 3px 6px #0008)}
+h1{margin:0;font-size:30px;line-height:1.05;font-weight:900;letter-spacing:-.02em}
+header p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#0006;padding:5px;border-radius:16px;margin-bottom:12px}
+.seg button{border:0;border-radius:12px;padding:12px 8px;font:800 17px/1 inherit;color:var(--muted);background:transparent}
+.seg button.on{background:#fff;color:#0a2a8a;box-shadow:0 2px 8px #0005}
+.panel{background:var(--card);border:1px solid #ffffff22;border-radius:18px;padding:14px;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lab{font-weight:800;font-size:15px;margin-bottom:8px}
+.hint{color:var(--muted);font-size:13px;margin:8px 0 0}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:2px solid #ffffff33;background:#0003;color:#fff;border-radius:999px;padding:9px 14px;font:700 15px/1 inherit}
+.chip.on{border-color:var(--gold);background:var(--gold);color:#1a1200}
+.corners{display:grid;grid-template-columns:repeat(2,64px);gap:6px}
+.corners button{height:46px;border-radius:10px;border:2px solid #ffffff33;background:#0003;position:relative}
+.corners button::after{content:"";position:absolute;width:14px;height:14px;border-radius:4px;background:#ffffff66}
+.corners button[data-c="tl"]::after{left:6px;top:6px}.corners button[data-c="tr"]::after{right:6px;top:6px}
+.corners button[data-c="bl"]::after{left:6px;bottom:6px}.corners button[data-c="br"]::after{right:6px;bottom:6px}
+.corners button.on{border-color:var(--gold)}.corners button.on::after{background:var(--gold)}
+input[type=range]{width:100%;accent-color:var(--gold);height:32px}
+.big{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;border:0;border-radius:18px;padding:18px;font:900 20px/1 inherit;color:#fff;
+  background:linear-gradient(180deg,#45e05a,var(--green) 50%,var(--green2));box-shadow:0 5px 0 #0d5c18,0 10px 20px #0006;margin:4px 0 14px}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 #0d5c18}
+.prog{text-align:center;font-weight:800;color:var(--gold);margin:-4px 0 12px;min-height:22px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:560px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.tile{position:relative;border-radius:12px;overflow:hidden;background:#0004;border:2px solid #ffffff22;aspect-ratio:4/3}
+.tile img{width:100%;height:100%;object-fit:contain;display:block;background:#000}
+.tile .n{position:absolute;left:6px;top:6px;background:#000a;border-radius:999px;padding:2px 8px;font:800 12px/1.4 inherit}
+.tile .ok{position:absolute;right:6px;top:6px;background:var(--green);border-radius:999px;padding:2px 8px;font:800 12px/1.4 inherit;display:none}
+.tile.saved .ok{display:block}
+.empty{text-align:center;color:var(--muted);padding:26px 10px;border:2px dashed #ffffff33;border-radius:16px}
+.empty img{width:min(100%,420px);border-radius:10px;margin-bottom:10px;opacity:.95}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;gap:10px;justify-content:center;
+  padding:12px max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 12px) max(16px,env(safe-area-inset-left,0px));background:#061a55ee;backdrop-filter:blur(10px);border-top:1px solid #ffffff22}
+.bar button{border:0;border-radius:14px;padding:15px 18px;font:900 17px/1 inherit}
+.bar .save{flex:1;max-width:420px;background:var(--gold);color:#1a1200}
+.bar .clr{background:#ffffff1f;color:#fff}
+.viewer{position:fixed;inset:0;z-index:9;background:#000;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px calc(env(safe-area-inset-bottom,0px) + 12px)}
+.viewer .top{display:flex;justify-content:space-between;align-items:center;color:#fff;font-weight:800;padding:4px 4px 8px}
+.viewer .top button{border:0;background:#ffffff22;color:#fff;border-radius:999px;padding:8px 14px;font:800 15px/1 inherit}
+.viewer .pic{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+.viewer .pic img{max-width:100%;max-height:100%;object-fit:contain;-webkit-touch-callout:default;user-select:auto}
+.viewer .acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+.viewer .acts button{border:0;border-radius:14px;padding:15px 6px;font:900 16px/1 inherit;color:#fff;background:#ffffff22}
+.viewer .acts .s{background:var(--gold);color:#1a1200}
+.viewer .tip{color:#aab;font-size:13px;text-align:center;margin-top:8px}
+details.panel summary{font-weight:800;list-style:none;cursor:pointer}
+details.panel summary::after{content:" ▾";color:var(--muted)}
+.mine{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.mine div{background:#0004;border-radius:12px;padding:8px;text-align:center}
+.mine img{width:100%;height:90px;object-fit:contain}
+.mine button,.small{border:0;border-radius:10px;padding:9px 10px;font:800 14px/1 inherit;background:#ffffff22;color:#fff;margin-top:6px;width:100%}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);transform:translateX(-50%);z-index:20;background:#fff;color:#0a2a8a;font-weight:800;padding:10px 16px;border-radius:999px;box-shadow:0 6px 20px #0008}
+footer{text-align:center;color:#ffffff66;font-size:12px;margin-top:18px;letter-spacing:.06em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><img src="logo.png" alt=""><div><h1>Frame It</h1><p>Your border or logo on every photo.</p></div></header>
+
+  <div class="seg" id="modes"><button data-m="border">🖼 Border</button><button data-m="logo">⭐ Logo in corner</button></div>
+
+  <div class="panel" id="optBorder">
+    <div class="lab">How the photo fits the border</div>
+    <div class="chips" id="fitChips"><button class="chip" data-f="auto">Auto</button><button class="chip" data-f="fill">Fill (trim edges)</button><button class="chip" data-f="fit">Whole photo</button></div>
+    <p class="hint" id="fitHint"></p>
+  </div>
+
+  <div class="panel" id="optLogo" hidden>
+    <div class="row" style="align-items:flex-start;gap:16px">
+      <div><div class="lab">Corner</div><div class="corners" id="corners"><button data-c="tl" aria-label="Top left"></button><button data-c="tr" aria-label="Top right"></button><button data-c="bl" aria-label="Bottom left"></button><button data-c="br" aria-label="Bottom right"></button></div></div>
+      <div style="flex:1"><div class="lab">Size <span id="sizeVal" style="color:var(--gold)"></span></div><input type="range" id="size" min="12" max="50" step="1">
+        <label class="row" style="font-size:15px;margin-top:6px"><input type="checkbox" id="shadow" style="width:20px;height:20px"> Soft shadow behind logo</label></div>
+    </div>
+  </div>
+
+  <label class="big" for="pick">📷 Choose photos</label>
+  <input type="file" id="pick" accept="image/*" multiple hidden>
+  <div class="prog" id="prog"></div>
+
+  <div id="results"><div class="empty"><img id="sample" alt="Example of a framed photo"><div>Tap <b>Choose photos</b> and pick one or a whole bunch.<br>Each one gets framed automatically.</div></div></div>
+
+  <details class="panel" style="margin-top:14px">
+    <summary>Change my border or logo</summary>
+    <div class="mine">
+      <div><img id="curBorder" alt="Border"><button id="chBorder">New border…</button><button id="rsBorder">Use built-in</button></div>
+      <div><img id="curLogo" alt="Logo"><button id="chLogo">New logo…</button><button id="rsLogo">Use built-in</button></div>
+    </div>
+    <p class="hint">Use PNG files. A border needs a see-through middle; a logo looks best with a see-through background.</p>
+    <input type="file" id="pickBorder" accept="image/png,image/*" hidden><input type="file" id="pickLogo" accept="image/png,image/*" hidden>
+  </details>
+  <footer>THAT GAME SHOW PLACE · A JONATHON PAGE PROGRAM · v1.0</footer>
+</div>
+
+<div class="bar" id="bar" hidden><button class="clr" id="clear">Start over</button><button class="save" id="saveAll">⬇ Save all</button></div>
+
+<div class="viewer" id="viewer" hidden>
+  <div class="top"><span id="vNum"></span><button id="vClose">Done</button></div>
+  <div class="pic"><img id="vImg" alt="Framed photo"></div>
+  <div class="acts"><button id="vPrev">‹ Back</button><button class="s" id="vSave">⬇ Save</button><button id="vNext">Next ›</button></div>
+  <div class="tip">Or press and hold the picture → <b>Save to Photos</b></div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const BUILTIN = { border: "border.png", logo: "logo.png" };
+const OUT_W = 2172;                               // border output width (1.5x the border artwork)
+const MAX_SIDE = 4096;                            // logo mode: photos keep their size up to this
+let S = { mode: "border", fit: "auto", corner: "br", size: 28, shadow: true };
+try { Object.assign(S, JSON.parse(localStorage.getItem("frameit") || "{}")); } catch {}
+const saveS = () => { try { localStorage.setItem("frameit", JSON.stringify(S)); } catch {} };
+let items = [];                                   // { file, blob, url, saved }
+let art = { border: null, logo: null };           // loaded Image elements
+let busy = 0, vi = 0;
+
+/* ---------- tiny IndexedDB for your own border / logo ---------- */
+const idb = (() => { let p; const db = () => p || (p = new Promise((res, rej) => { const r = indexedDB.open("frameit", 1); r.onupgradeneeded = () => r.result.createObjectStore("art"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  const tx = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction("art", mode); const r = fn(t.objectStore("art")); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); };
+  return { get: k => tx("readonly", s => s.get(k)).catch(() => null), set: (k, v) => tx("readwrite", s => s.put(v, k)).catch(() => null), del: k => tx("readwrite", s => s.delete(k)).catch(() => null) }; })();
+
+const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("Could not open that picture")); i.src = src; });
+async function loadArt(kind) {
+  let src = BUILTIN[kind]; const b = await idb.get(kind); if (b) src = URL.createObjectURL(b);
+  art[kind] = await loadImg(src); $(kind === "border" ? "curBorder" : "curLogo").src = src; }
+
+/* ---------- framing ---------- */
+const canvasBlob = c => new Promise(res => c.toBlob(res, "image/jpeg", .92));
+function cover(ctx, img, W, H) { const s = Math.max(W / img.naturalWidth, H / img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s; ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h); }
+function contain(ctx, img, W, H) { const s = Math.min(W / img.naturalWidth, H / img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s; ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h); }
+function blurBehind(ctx, img, W, H) {           // soft, blurry copy of the photo behind it (works on every iPhone)
+  const t = document.createElement("canvas"); t.width = 48; t.height = Math.round(48 * H / W); const x = t.getContext("2d"); cover(x, img, t.width, t.height);
+  ctx.imageSmoothingQuality = "high"; ctx.drawImage(t, 0, 0, W, H); ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.fillRect(0, 0, W, H); t.width = 0; }
+async function frame(file) {
+  const url = URL.createObjectURL(file); let img;
+  try { img = await loadImg(url); } finally { URL.revokeObjectURL(url); }
+  const c = document.createElement("canvas"), ctx = c.getContext("2d");
+  if (S.mode === "border") {
+    const B = art.border, W = OUT_W, H = Math.round(OUT_W * B.naturalHeight / B.naturalWidth); c.width = W; c.height = H;
+    const photoWide = img.naturalWidth / img.naturalHeight, frameWide = W / H;
+    const fit = S.fit === "auto" ? (photoWide < frameWide * .8 ? "fit" : "fill") : S.fit;
+    if (fit === "fill") cover(ctx, img, W, H);
+    else {                                         // whole photo inside the window, soft blur filling the sides
+      blurBehind(ctx, img, W, H);
+      const s = Math.min(W * .88 / img.naturalWidth, H * .76 / img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s;
+      ctx.drawImage(img, (W - w) / 2, H * .045, w, h);   // sits above the banner at the bottom of the border
+    }
+    ctx.drawImage(B, 0, 0, W, H);
+  } else {
+    const L = art.logo, k = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+    const W = Math.round(img.naturalWidth * k), H = Math.round(img.naturalHeight * k); c.width = W; c.height = H; ctx.drawImage(img, 0, 0, W, H);
+    const short = Math.min(W, H), lw = short * S.size / 100, lh = lw * L.naturalHeight / L.naturalWidth, m = short * .035;
+    const x = S.corner[1] === "l" ? m : W - m - lw, y = S.corner[0] === "t" ? m : H - m - lh;
+    if (S.shadow) { ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = short * .02; ctx.shadowOffsetY = short * .006; }
+    ctx.drawImage(L, x, y, lw, lh); ctx.shadowColor = "transparent";
+  }
+  const blob = await canvasBlob(c); c.width = c.height = 0; return blob;
+}
+const outName = (f, i) => "framed-" + String(f.name || "photo-" + (i + 1)).replace(/\.[^.]+$/, "").replace(/[^\w-]+/g, "_") + ".jpg";
+
+async function renderAll() {
+  const run = ++busy; $("prog").textContent = "";
+  for (let i = 0; i < items.length; i++) {
+    if (run !== busy) return;
+    $("prog").textContent = `Framing ${i + 1} of ${items.length}…`;
+    try { const b = await frame(items[i].file); if (run !== busy) return; if (items[i].url) URL.revokeObjectURL(items[i].url); items[i].blob = b; items[i].url = URL.createObjectURL(b); items[i].saved = false; items[i].err = null; }
+    catch (e) { items[i].err = e.message; }
+    drawGrid();
+  }
+  $("prog").textContent = items.length ? `✓ ${items.length} framed. Tap one to look closer, or Save all.` : "";
+}
+function drawGrid() {
+  $("bar").hidden = !items.length;
+  if (!items.length) { $("results").innerHTML = `<div class="empty"><img id="sample" alt="Example of a framed photo"><div>Tap <b>Choose photos</b> and pick one or a whole bunch.<br>Each one gets framed automatically.</div></div>`; makeSample(); return; }
+  $("results").innerHTML = `<div class="grid">${items.map((it, i) => `<button class="tile ${it.saved ? "saved" : ""}" data-i="${i}" style="padding:0;${S.mode === "logo" ? "aspect-ratio:1" : ""}">${it.url ? `<img src="${it.url}" alt="Framed photo ${i + 1}">` : `<div style="height:100%;display:grid;place-items:center;color:#c7d4ff;font-weight:700">${it.err ? "⚠ " + it.err.replace(/[<>&]/g, "") : "…"}</div>`}<span class="n">${i + 1}</span><span class="ok">✓ saved</span></button>`).join("")}</div>`;
+  $("saveAll").textContent = `⬇ Save all ${items.filter(x => x.blob).length}`;
+}
+$("results").addEventListener("click", e => { const t = e.target.closest(".tile"); if (t && items[+t.dataset.i].url) openViewer(+t.dataset.i); });
+
+/* ---------- saving: iPhone share sheet → "Save Image(s)" ---------- */
+let toastT; function toast(t) { let el = document.querySelector(".toast"); if (!el) { el = document.createElement("div"); el.className = "toast"; document.body.appendChild(el); } el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 2600); }
+async function share(list) {
+  const files = list.map(i => new File([items[i].blob], outName(items[i].file, i), { type: "image/jpeg" }));
+  if (navigator.canShare && navigator.canShare({ files })) {
+    try { await navigator.share({ files }); list.forEach(i => items[i].saved = true); drawGrid(); if (!$("viewer").hidden) showV(); return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  if (list.length === 1) { openViewer(list[0]); toast("Press and hold the picture → Save to Photos"); return; }
+  const a = document.createElement("a"); list.forEach(i => { a.href = items[i].url; a.download = outName(items[i].file, i); a.click(); });
+  toast("Saving… If nothing happens, open each photo and press and hold it.");
+}
+$("saveAll").onclick = () => { const l = items.map((x, i) => x.blob ? i : -1).filter(i => i >= 0); if (l.length) share(l); };
+$("clear").onclick = () => { busy++; items.forEach(x => x.url && URL.revokeObjectURL(x.url)); items = []; $("prog").textContent = ""; drawGrid(); window.scrollTo(0, 0); };
+
+/* ---------- one-at-a-time viewer ---------- */
+function openViewer(i) { vi = i; $("viewer").hidden = false; showV(); }
+function showV() { const it = items[vi]; $("vImg").src = it.url; $("vNum").textContent = `Photo ${vi + 1} of ${items.length}${it.saved ? " · ✓ saved" : ""}`; $("vPrev").disabled = vi === 0; $("vNext").textContent = vi === items.length - 1 ? "Done ✓" : "Next ›"; }
+$("vClose").onclick = () => { $("viewer").hidden = true; };
+$("vPrev").onclick = () => { if (vi > 0) { vi--; showV(); } };
+$("vNext").onclick = () => { if (vi < items.length - 1) { vi++; showV(); } else $("viewer").hidden = true; };
+$("vSave").onclick = () => share([vi]);
+
+/* ---------- controls ---------- */
+function syncUI() {
+  document.querySelectorAll("#modes button").forEach(b => b.classList.toggle("on", b.dataset.m === S.mode));
+  $("optBorder").hidden = S.mode !== "border"; $("optLogo").hidden = S.mode !== "logo";
+  document.querySelectorAll("#fitChips .chip").forEach(b => b.classList.toggle("on", b.dataset.f === S.fit));
+  $("fitHint").textContent = { auto: "Wide photos fill the border. Tall photos show whole, with a soft blur behind.", fill: "Every photo fills the border; the edges get trimmed.", fit: "Every photo shows whole, with a soft blur behind it." }[S.fit];
+  document.querySelectorAll("#corners button").forEach(b => b.classList.toggle("on", b.dataset.c === S.corner));
+  $("size").value = S.size; $("sizeVal").textContent = S.size + "%"; $("shadow").checked = S.shadow;
+}
+let redo; const changed = () => { saveS(); syncUI(); clearTimeout(redo); redo = setTimeout(() => { if (items.length) renderAll(); else makeSample(); }, 250); };
+document.querySelectorAll("#modes button").forEach(b => b.onclick = () => { S.mode = b.dataset.m; changed(); });
+document.querySelectorAll("#fitChips .chip").forEach(b => b.onclick = () => { S.fit = b.dataset.f; changed(); });
+document.querySelectorAll("#corners button").forEach(b => b.onclick = () => { S.corner = b.dataset.c; changed(); });
+$("size").oninput = () => { S.size = +$("size").value; $("sizeVal").textContent = S.size + "%"; changed(); };
+$("shadow").onchange = () => { S.shadow = $("shadow").checked; changed(); };
+$("pick").onchange = e => { const fs = [...e.target.files]; e.target.value = ""; if (!fs.length) return;
+  busy++; items.forEach(x => x.url && URL.revokeObjectURL(x.url)); items = fs.map(file => ({ file })); drawGrid(); renderAll(); };
+
+/* your own border / logo */
+const swap = kind => async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { await loadImg(URL.createObjectURL(f)); await idb.set(kind, f); await loadArt(kind); toast(kind === "border" ? "New border set" : "New logo set"); changed(); } catch { toast("That file didn't open. Try a PNG."); } };
+$("chBorder").onclick = () => $("pickBorder").click(); $("chLogo").onclick = () => $("pickLogo").click();
+$("pickBorder").onchange = swap("border"); $("pickLogo").onchange = swap("logo");
+$("rsBorder").onclick = async () => { await idb.del("border"); await loadArt("border"); toast("Built-in border"); changed(); };
+$("rsLogo").onclick = async () => { await idb.del("logo"); await loadArt("logo"); toast("Built-in logo"); changed(); };
+
+/* sample on the empty screen, so you can see the look before choosing photos */
+async function makeSample() { const el = $("sample"); if (!el || !art.border) return;
+  const c = document.createElement("canvas"); c.width = 900; c.height = 600; const x = c.getContext("2d");
+  const g = x.createLinearGradient(0, 0, 0, 600); g.addColorStop(0, "#7cc4ff"); g.addColorStop(.62, "#c9ecff"); g.addColorStop(.62, "#3aa35a"); g.addColorStop(1, "#1f6e35"); x.fillStyle = g; x.fillRect(0, 0, 900, 600);
+  x.fillStyle = "#ffd23a"; x.beginPath(); x.arc(640, 170, 70, 0, 7); x.fill(); x.fillStyle = "#fff"; x.font = "800 40px system-ui"; x.textAlign = "center"; x.fillText("your photo", 450, 330);
+  const blob = await frame(new File([await canvasBlob(c)], "sample.jpg", { type: "image/jpeg" }));
+  if ($("sample")) $("sample").src = URL.createObjectURL(blob); }
+
+window.__frameit = { get items() { return items; } };   // read-only peek, used for testing
+syncUI();
+Promise.all([loadArt("border"), loadArt("logo")]).then(makeSample).catch(() => toast("Couldn't load the border or logo"));
+}
+</script>
+</body>
+</html>
