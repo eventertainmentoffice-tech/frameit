@@ -75,6 +75,12 @@ input[type=range]{width:100%;accent-color:var(--gold);height:32px}
 .viewer .acts button{border:0;border-radius:14px;padding:15px 6px;font:900 16px/1 inherit;color:#fff;background:#ffffff22}
 .viewer .acts .s{background:var(--gold);color:#1a1200}
 .viewer .tip{color:#aab;font-size:13px;text-align:center;margin-top:8px}
+.viewer .adj{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px}
+.viewer .adj button{border:0;border-radius:999px;padding:10px 16px;font:800 15px/1 inherit;background:#ffffff22;color:#fff}
+.viewer canvas{max-width:100%;max-height:100%;touch-action:none;border-radius:4px;outline:3px solid var(--gold)}
+.adjbar{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;margin-top:10px;color:#fff;font-weight:800}
+.adjbar button{border:0;border-radius:14px;padding:13px 14px;font:900 16px/1 inherit}
+.adjbar .rs{background:#ffffff22;color:#fff}.adjbar .ok{background:var(--green);color:#fff}
 details.panel summary{font-weight:800;list-style:none;cursor:pointer}
 details.panel summary::after{content:" ▾";color:var(--muted)}
 .mine{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
@@ -120,16 +126,24 @@ footer{text-align:center;color:#ffffff66;font-size:12px;margin-top:18px;letter-s
     <p class="hint">Use PNG files. A border needs a see-through middle; a logo looks best with a see-through background.</p>
     <input type="file" id="pickBorder" accept="image/png,image/*" hidden><input type="file" id="pickLogo" accept="image/png,image/*" hidden>
   </details>
-  <footer>THAT GAME SHOW PLACE · A JONATHON PAGE PROGRAM · v1.0</footer>
+  <footer>THAT GAME SHOW PLACE · A JONATHON PAGE PROGRAM · v1.1</footer>
 </div>
 
 <div class="bar" id="bar" hidden><button class="clr" id="clear">Start over</button><button class="save" id="saveAll">⬇ Save all</button></div>
 
 <div class="viewer" id="viewer" hidden>
   <div class="top"><span id="vNum"></span><button id="vClose">Done</button></div>
-  <div class="pic"><img id="vImg" alt="Framed photo"></div>
-  <div class="acts"><button id="vPrev">‹ Back</button><button class="s" id="vSave">⬇ Save</button><button id="vNext">Next ›</button></div>
-  <div class="tip">Or press and hold the picture → <b>Save to Photos</b></div>
+  <div class="pic"><img id="vImg" alt="Framed photo"><canvas id="vCan" hidden></canvas></div>
+  <div id="vNormal">
+    <div class="adj"><button id="vAdj">✋ Adjust: zoom &amp; move</button></div>
+    <div class="acts"><button id="vPrev">‹ Back</button><button class="s" id="vSave">⬇ Save</button><button id="vNext">Next ›</button></div>
+    <div class="tip">Or press and hold the picture → <b>Save to Photos</b></div>
+  </div>
+  <div id="vAdjust" hidden>
+    <div class="tip" style="margin-top:0">Pinch to zoom · drag to move the photo</div>
+    <div class="adjbar"><span>🔍</span><input type="range" id="zoom" min="50" max="400" step="1"><span id="zoomVal">100%</span></div>
+    <div class="adjbar" style="grid-template-columns:1fr 2fr"><button class="rs" id="aReset">↺ Reset</button><button class="ok" id="aDone">✓ Done</button></div>
+  </div>
 </div>
 
 <script>
@@ -162,29 +176,33 @@ function contain(ctx, img, W, H) { const s = Math.min(W / img.naturalWidth, H / 
 function blurBehind(ctx, img, W, H) {           // soft, blurry copy of the photo behind it (works on every iPhone)
   const t = document.createElement("canvas"); t.width = 48; t.height = Math.round(48 * H / W); const x = t.getContext("2d"); cover(x, img, t.width, t.height);
   ctx.imageSmoothingQuality = "high"; ctx.drawImage(t, 0, 0, W, H); ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.fillRect(0, 0, W, H); t.width = 0; }
-async function frame(file) {
-  const url = URL.createObjectURL(file); let img;
-  try { img = await loadImg(url); } finally { URL.revokeObjectURL(url); }
-  const c = document.createElement("canvas"), ctx = c.getContext("2d");
+const noAdj = () => ({ z: 1, x: 0, y: 0 });     // per photo: zoom, and move as a share of the width / height
+function outSize(img, scale = 1) {               // the finished picture's size
+  if (S.mode === "border") { const B = art.border, W = OUT_W * scale; return [Math.round(W), Math.round(W * B.naturalHeight / B.naturalWidth)]; }
+  const k = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight)) * scale; return [Math.round(img.naturalWidth * k), Math.round(img.naturalHeight * k)]; }
+function paint(ctx, img, W, H, a) {
+  a = a || noAdj(); let r;                         // r = where the photo goes before zoom / move
   if (S.mode === "border") {
-    const B = art.border, W = OUT_W, H = Math.round(OUT_W * B.naturalHeight / B.naturalWidth); c.width = W; c.height = H;
     const photoWide = img.naturalWidth / img.naturalHeight, frameWide = W / H;
     const fit = S.fit === "auto" ? (photoWide < frameWide * .8 ? "fit" : "fill") : S.fit;
-    if (fit === "fill") cover(ctx, img, W, H);
-    else {                                         // whole photo inside the window, soft blur filling the sides
-      blurBehind(ctx, img, W, H);
-      const s = Math.min(W * .88 / img.naturalWidth, H * .76 / img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s;
-      ctx.drawImage(img, (W - w) / 2, H * .045, w, h);   // sits above the banner at the bottom of the border
-    }
-    ctx.drawImage(B, 0, 0, W, H);
-  } else {
-    const L = art.logo, k = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
-    const W = Math.round(img.naturalWidth * k), H = Math.round(img.naturalHeight * k); c.width = W; c.height = H; ctx.drawImage(img, 0, 0, W, H);
-    const short = Math.min(W, H), lw = short * S.size / 100, lh = lw * L.naturalHeight / L.naturalWidth, m = short * .035;
+    blurBehind(ctx, img, W, H);                    // soft blur shows wherever the photo doesn't reach
+    if (fit === "fill") { const s = Math.max(W / img.naturalWidth, H / img.naturalHeight); r = [(W - img.naturalWidth * s) / 2, (H - img.naturalHeight * s) / 2, img.naturalWidth * s, img.naturalHeight * s]; }
+    else { const s = Math.min(W * .88 / img.naturalWidth, H * .76 / img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s; r = [(W - w) / 2, H * .045, w, h]; }   // above the banner
+  } else r = [0, 0, W, H];
+  const cx = r[0] + r[2] / 2 + a.x * W, cy = r[1] + r[3] / 2 + a.y * H, w = r[2] * a.z, h = r[3] * a.z;
+  ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h);
+  if (S.mode === "border") ctx.drawImage(art.border, 0, 0, W, H);
+  else {
+    const L = art.logo, short = Math.min(W, H), lw = short * S.size / 100, lh = lw * L.naturalHeight / L.naturalWidth, m = short * .035;
     const x = S.corner[1] === "l" ? m : W - m - lw, y = S.corner[0] === "t" ? m : H - m - lh;
     if (S.shadow) { ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = short * .02; ctx.shadowOffsetY = short * .006; }
-    ctx.drawImage(L, x, y, lw, lh); ctx.shadowColor = "transparent";
+    ctx.drawImage(L, x, y, lw, lh); ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
   }
+}
+async function openPhoto(file) { const url = URL.createObjectURL(file); try { return await loadImg(url); } finally { URL.revokeObjectURL(url); } }
+async function frame(it) {
+  const img = await openPhoto(it.file), c = document.createElement("canvas"), ctx = c.getContext("2d");
+  [c.width, c.height] = outSize(img); paint(ctx, img, c.width, c.height, it.adj);
   const blob = await canvasBlob(c); c.width = c.height = 0; return blob;
 }
 const outName = (f, i) => "framed-" + String(f.name || "photo-" + (i + 1)).replace(/\.[^.]+$/, "").replace(/[^\w-]+/g, "_") + ".jpg";
@@ -194,7 +212,7 @@ async function renderAll() {
   for (let i = 0; i < items.length; i++) {
     if (run !== busy) return;
     $("prog").textContent = `Framing ${i + 1} of ${items.length}…`;
-    try { const b = await frame(items[i].file); if (run !== busy) return; if (items[i].url) URL.revokeObjectURL(items[i].url); items[i].blob = b; items[i].url = URL.createObjectURL(b); items[i].saved = false; items[i].err = null; }
+    try { const b = await frame(items[i]); if (run !== busy) return; if (items[i].url) URL.revokeObjectURL(items[i].url); items[i].blob = b; items[i].url = URL.createObjectURL(b); items[i].saved = false; items[i].err = null; }
     catch (e) { items[i].err = e.message; }
     drawGrid();
   }
@@ -226,10 +244,44 @@ $("clear").onclick = () => { busy++; items.forEach(x => x.url && URL.revokeObjec
 /* ---------- one-at-a-time viewer ---------- */
 function openViewer(i) { vi = i; $("viewer").hidden = false; showV(); }
 function showV() { const it = items[vi]; $("vImg").src = it.url; $("vNum").textContent = `Photo ${vi + 1} of ${items.length}${it.saved ? " · ✓ saved" : ""}`; $("vPrev").disabled = vi === 0; $("vNext").textContent = vi === items.length - 1 ? "Done ✓" : "Next ›"; }
-$("vClose").onclick = () => { $("viewer").hidden = true; };
+$("vClose").onclick = () => { if (A) endAdjust(false); $("viewer").hidden = true; };
 $("vPrev").onclick = () => { if (vi > 0) { vi--; showV(); } };
 $("vNext").onclick = () => { if (vi < items.length - 1) { vi++; showV(); } else $("viewer").hidden = true; };
 $("vSave").onclick = () => share([vi]);
+
+/* ---------- ✋ adjust: pinch to zoom, drag to move (kept per photo) ---------- */
+let A = null;                                      // { img, cv, ctx, a, start }
+function drawA() { if (!A) return; A.ctx.clearRect(0, 0, A.cv.width, A.cv.height); paint(A.ctx, A.img, A.cv.width, A.cv.height, A.a);
+  $("zoom").value = Math.round(A.a.z * 100); $("zoomVal").textContent = Math.round(A.a.z * 100) + "%"; }
+let rafA = 0; const queueA = () => { if (!rafA) rafA = requestAnimationFrame(() => { rafA = 0; drawA(); }); };
+const clampA = a => { a.z = Math.min(4, Math.max(.5, a.z)); a.x = Math.min(.9, Math.max(-.9, a.x)); a.y = Math.min(.9, Math.max(-.9, a.y)); return a; };
+$("vAdj").onclick = async () => {
+  const it = items[vi]; $("vAdj").textContent = "Opening…";
+  try { const img = await openPhoto(it.file), cv = $("vCan"); [cv.width, cv.height] = outSize(img, S.mode === "border" ? .5 : 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+    A = { img, cv, ctx: cv.getContext("2d"), a: Object.assign(noAdj(), it.adj || {}), start: JSON.stringify(it.adj || noAdj()) };
+    $("vImg").hidden = true; cv.hidden = false; $("vNormal").hidden = true; $("vAdjust").hidden = false; drawA(); }
+  catch { toast("That photo couldn't be opened"); }
+  $("vAdj").innerHTML = "✋ Adjust: zoom &amp; move"; };
+async function endAdjust(keep) {
+  const it = items[vi], a = A.a; $("vCan").hidden = true; $("vImg").hidden = false; $("vNormal").hidden = false; $("vAdjust").hidden = true;
+  A.cv.width = A.cv.height = 0; A = null;
+  if (!keep || JSON.stringify(a) === JSON.stringify(it.adj || noAdj())) return;
+  it.adj = a; const b = await frame(it); if (it.url) URL.revokeObjectURL(it.url); it.blob = b; it.url = URL.createObjectURL(b); it.saved = false; drawGrid(); showV(); }
+$("aDone").onclick = () => endAdjust(true);
+$("aReset").onclick = () => { if (A) { A.a = noAdj(); drawA(); } };
+$("zoom").oninput = () => { if (A) { A.a.z = +$("zoom").value / 100; clampA(A.a); queueA(); } };
+{ const pts = new Map(); let last = null;
+  const cv = $("vCan"), rect = () => cv.getBoundingClientRect();
+  const dist = () => { const [p, q] = [...pts.values()]; return Math.hypot(p.x - q.x, p.y - q.y); };
+  const mid = () => { const v = [...pts.values()]; return { x: v.reduce((s, p) => s + p.x, 0) / v.length, y: v.reduce((s, p) => s + p.y, 0) / v.length }; };
+  cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); last = { m: mid(), d: pts.size > 1 ? dist() : 0 }; });
+  cv.addEventListener("pointermove", e => { if (!A || !pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const m = mid(), R = rect(); A.a.x += (m.x - last.m.x) / R.width; A.a.y += (m.y - last.m.y) / R.height;
+    if (pts.size > 1) { const d = dist(); if (last.d) A.a.z *= d / last.d; last.d = d; }
+    last.m = m; clampA(A.a); queueA(); });
+  const up = e => { pts.delete(e.pointerId); last = pts.size ? { m: mid(), d: pts.size > 1 ? dist() : 0 } : null; };
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  cv.addEventListener("wheel", e => { if (!A) return; e.preventDefault(); A.a.z *= e.deltaY < 0 ? 1.06 : 1 / 1.06; clampA(A.a); queueA(); }, { passive: false }); }
 
 /* ---------- controls ---------- */
 function syncUI() {
@@ -261,7 +313,7 @@ async function makeSample() { const el = $("sample"); if (!el || !art.border) re
   const c = document.createElement("canvas"); c.width = 900; c.height = 600; const x = c.getContext("2d");
   const g = x.createLinearGradient(0, 0, 0, 600); g.addColorStop(0, "#7cc4ff"); g.addColorStop(.62, "#c9ecff"); g.addColorStop(.62, "#3aa35a"); g.addColorStop(1, "#1f6e35"); x.fillStyle = g; x.fillRect(0, 0, 900, 600);
   x.fillStyle = "#ffd23a"; x.beginPath(); x.arc(640, 170, 70, 0, 7); x.fill(); x.fillStyle = "#fff"; x.font = "800 40px system-ui"; x.textAlign = "center"; x.fillText("your photo", 450, 330);
-  const blob = await frame(new File([await canvasBlob(c)], "sample.jpg", { type: "image/jpeg" }));
+  const blob = await frame({ file: new File([await canvasBlob(c)], "sample.jpg", { type: "image/jpeg" }) });
   if ($("sample")) $("sample").src = URL.createObjectURL(blob); }
 
 window.__frameit = { get items() { return items; } };   // read-only peek, used for testing
