@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120a2e">
+<title>OPINIONATED · Play</title>
+<style>
+  :root { --bg:#120a2e; --pink:#ff3d8b; --yel:#ffd23a; --teal:#1ee8d6; --c0:#ff3b5c; --c1:#2f7dff; --c2:#ffb000; --c3:#22c55e; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; min-height:100%; }
+  body { background:radial-gradient(120% 70% at 50% 0%, #3a1680, var(--bg) 60%); color:#fff; font:17px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; min-height:100vh; min-height:100dvh;
+    padding:max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); display:flex; flex-direction:column; }
+  .venue { display:block; width:min(46vw, 190px); margin:0 auto 6px; filter:drop-shadow(0 6px 12px rgba(0,0,0,.5)); }
+  .brand { text-align:center; font-weight:900; letter-spacing:.06em; font-size:30px; line-height:1; margin:4px 0 2px;
+    background:linear-gradient(90deg, var(--pink), var(--yel)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .room { text-align:center; font-size:12px; letter-spacing:.2em; color:#b9a8e8; margin-bottom:12px; }
+  .card { background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.14); border-radius:20px; padding:18px; }
+  .center { text-align:center; }
+  h2 { margin:0 0 8px; font-size:22px; line-height:1.2; }
+  .q { font-size:22px; font-weight:800; line-height:1.25; text-align:center; margin:6px 0 14px; }
+  .big { font-size:28px; font-weight:900; }
+  .muted { color:#c9bdf0; font-size:14px; }
+  input { width:100%; font:inherit; font-size:20px; font-weight:800; text-transform:uppercase; padding:14px 16px; border-radius:14px; border:2px solid #6a4ad0; background:#0a0620; color:#fff; outline:none; }
+  input:focus { border-color:var(--yel); }
+  button { font:inherit; border:0; cursor:pointer; color:#fff; }
+  .go { width:100%; margin-top:12px; padding:16px; border-radius:16px; font-size:21px; font-weight:900; letter-spacing:.04em; background:linear-gradient(90deg, var(--pink), #ff8a1f); box-shadow:0 6px 0 #8a1a4a; }
+  .go:active { transform:translateY(3px); box-shadow:0 3px 0 #8a1a4a; } .go:disabled { opacity:.5; }
+  .choices { display:grid; gap:12px; }
+  .ch { min-height:74px; padding:14px 16px; border-radius:18px; font-size:21px; font-weight:900; text-align:left; display:flex; align-items:center; gap:12px; box-shadow:0 5px 0 rgba(0,0,0,.35); }
+  .ch b { flex:none; width:38px; height:38px; border-radius:50%; background:rgba(0,0,0,.25); display:grid; place-items:center; font-size:19px; }
+  .ch:active { transform:translateY(3px); box-shadow:0 2px 0 rgba(0,0,0,.35); }
+  .ch.pick { outline:4px solid #fff; outline-offset:2px; } .ch.dim { opacity:.35; }
+  .c0 { background:var(--c0); } .c1 { background:var(--c1); } .c2 { background:var(--c2); color:#221400; } .c3 { background:var(--c3); }
+  .timer { display:flex; align-items:center; justify-content:center; gap:10px; margin:2px 0 12px; font-weight:900; font-size:18px; color:var(--yel); }
+  .bar { height:8px; border-radius:4px; background:rgba(255,255,255,.15); overflow:hidden; margin-bottom:14px; } .bar i { display:block; height:100%; background:linear-gradient(90deg, var(--yel), var(--pink)); }
+  .res { font-size:44px; font-weight:900; text-align:center; margin:8px 0; }
+  .good { color:#6dff9d; } .bad { color:#ff7a8a; }
+  .stats { display:flex; justify-content:space-around; margin-top:14px; text-align:center; }
+  .stats div b { display:block; font-size:30px; color:var(--yel); }
+  .pop { position:fixed; left:16px; right:16px; top:max(16px, env(safe-area-inset-top)); z-index:9; padding:16px; border-radius:16px; background:#fff; color:#120a2e; font-weight:800; font-size:18px; text-align:center; box-shadow:0 10px 30px rgba(0,0,0,.5); transform:translateY(-150%); transition:transform .3s; }
+  .pop.on { transform:none; }
+  .net { margin-top:auto; padding-top:14px; text-align:center; font-size:12px; color:#c9bdf0; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<img class="venue" src="venue-logo.png" alt="That Game Show Place">
+<div class="brand">OPINIONATED</div>
+<div class="room" id="roomTxt"></div>
+<main id="app"></main>
+<div class="pop" id="pop"></div>
+<div class="net" id="net">Connecting…</div>
+<script src="supabase.js"></script>
+<script>
+(() => {
+  "use strict";
+  const SB_URL = "https://ftfumblgtocnxdihkbsl.supabase.co", SB_KEY = "sb_publishable_KtsEcHsuv0YF9x5LxW-FMQ_M4ix4GXi";
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const room = (new URLSearchParams(location.search).get("r") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  const app = $("app");
+  if (!room) { app.innerHTML = `<div class="card center"><h2>Scan the QR code on the big screen to join the game.</h2></div>`; $("net").hidden = true; return; }
+  $("roomTxt").textContent = "ROOM " + room;
+  const store = { get(k) { try { return localStorage.getItem("op." + room + "." + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem("op." + room + "." + k, v); } catch {} } };
+  let pid = store.get("pid"); if (!pid) { pid = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); store.set("pid", pid); }
+  let name = store.get("name") || "", joined = !!name, S = null, me = null, myVote = null, kicked = false, localEnd = 0, tick = null;
+  const sb = window.supabase.createClient(SB_URL, SB_KEY, { realtime: { params: { eventsPerSecond: 20 } } });
+  const ch = sb.channel("op-" + room, { config: { broadcast: { self: false } } });
+  const send = (event, payload) => ch.send({ type: "broadcast", event, payload: { pid, ...payload } });
+
+  function pop(t) { const p = $("pop"); p.textContent = t; p.classList.add("on"); clearTimeout(pop.t); pop.t = setTimeout(() => p.classList.remove("on"), 5000); }
+  function stats() { return me ? `<div class="stats"><div><b>${me.s.toLocaleString()}</b>points</div><div><b>${me.r ? "#" + me.r : "–"}</b>place</div></div>` : ""; }
+  function render() {
+    clearInterval(tick);
+    if (kicked) { app.innerHTML = `<div class="card center"><h2>You've been removed from this game.</h2></div>`; return; }
+    if (!joined) {
+      app.innerHTML = `<div class="card"><h2>What's your name?</h2><input id="nm" maxlength="14" autocomplete="off" autocapitalize="characters" placeholder="YOUR NAME" value="${esc(name)}"><button class="go" id="joinBtn">JOIN THE GAME</button><p class="muted center">Your name shows on the big screen. Keep it clean!</p></div>`;
+      const go = () => { const v = $("nm").value.trim().toUpperCase().slice(0, 14); if (!v) return $("nm").focus(); name = v; store.set("name", v); joined = true; send("join", { name }); render(); };
+      $("joinBtn").onclick = go; $("nm").onkeydown = e => { if (e.key === "Enter") go(); };
+      return;
+    }
+    const q = S && S.q, ph = S ? S.phase : "lobby";
+    if (!S || ph === "lobby" || !q || ph === "idle") {
+      app.innerHTML = `<div class="card center"><h2>You're in, ${esc(name)}! 🎉</h2><p class="muted">Watch the big screen. The questions will pop up here.</p>${stats()}</div>`; return; }
+    if (ph === "question") {
+      app.innerHTML = `<div class="card"><div class="muted center">${esc(q.label)}</div><div class="q">${esc(q.text)}</div><p class="center big">Get ready to vote…</p>${stats()}</div>`; return; }
+    if (ph === "vote") {
+      const voted = myVote && myVote.qid === q.id;
+      app.innerHTML = `<div class="card"><div class="muted center">${esc(q.label)}</div><div class="q">${esc(q.text)}</div>
+        <div class="timer">⏱ <span id="secs"></span></div><div class="bar"><i id="barI"></i></div>
+        ${voted ? `<p class="center muted" style="margin:0 0 10px">Locked in! Waiting for everyone…</p>` : `<p class="center" style="margin:0 0 10px;font-weight:800">Pick the answer you think MOST people will pick!</p>`}
+        <div class="choices">${q.choices.map((c, i) => `<button class="ch c${i} ${voted ? (myVote.c === i ? "pick" : "dim") : ""}" data-i="${i}" ${voted ? "disabled" : ""}><b>${"ABCD"[i]}</b>${esc(c)}</button>`).join("")}</div></div>`;
+      app.querySelectorAll(".ch").forEach(b => b.onclick = () => { if (myVote && myVote.qid === q.id) return; myVote = { qid: q.id, c: +b.dataset.i }; send("vote", { qid: q.id, c: myVote.c }); if (navigator.vibrate) navigator.vibrate(30); render(); });
+      const upd = () => { const left = Math.max(0, localEnd - Date.now()); const s = $("secs"); if (!s) return; s.textContent = Math.ceil(left / 1000) + " sec"; $("barI").style.width = (S.dur ? left / S.dur * 100 : 0) + "%"; };
+      upd(); tick = setInterval(upd, 200); return; }
+    if (ph === "closed") { app.innerHTML = `<div class="card center"><div class="q">${esc(q.text)}</div><p class="big">⏱ Time's up!</p><p class="muted">The votes are being counted…</p>${stats()}</div>`; return; }
+    if (ph === "results") {
+      const r = S.res || {}, mine = myVote && myVote.qid === q.id ? myVote.c : null, L = me && me.last && me.last.qid === q.id ? me.last : null;
+      let head = `<p class="big">No vote this time</p>`;
+      if (mine != null) head = L && L.wiped ? `<div class="res bad">💀 WIPED OUT</div><p class="center">You picked the LEAST popular answer and lost your points!</p>`
+        : L && L.pts > 0 ? `<div class="res good">+${L.pts.toLocaleString()}</div><p class="center">You went with the majority! 👑</p>`
+        : `<div class="res bad">No points</div><p class="center">The crowd didn't agree with you this time.</p>`;
+      app.innerHTML = `<div class="card center"><div class="muted">${esc(q.text)}</div>${head}
+        ${mine != null ? `<p class="muted">You picked <b style="color:#fff">${esc(q.choices[mine])}</b>${r.pct ? ` (${r.pct[mine]}% agreed)` : ""}</p>` : ""}
+        ${r.maj && r.maj.length ? `<p class="muted">Majority: <b style="color:#fff">${r.maj.map(i => esc(q.choices[i])).join(" & ")}</b></p>` : ""}${stats()}</div>`; return; }
+    app.innerHTML = `<div class="card center"><h2>${esc(name)}</h2><p class="muted">Watch the big screen!</p>${stats()}</div>`;
+  }
+  ch.on("broadcast", { event: "state" }, ({ payload: p }) => { if (p.left != null) localEnd = Date.now() + p.left; const was = S && S.phase; S = p; if (p.phase === "vote" && was !== "vote" && navigator.vibrate) navigator.vibrate([60, 60, 60]); render(); });
+  ch.on("broadcast", { event: "scores" }, ({ payload: p }) => { const m = p.s && p.s[pid]; if (m) { me = { s: m[0], r: m[1], last: m[2] || null }; render(); } });
+  ch.on("broadcast", { event: "who" }, ({ payload: p }) => { if (joined && p.pid === pid) { if (p.name) { name = p.name; store.set("name", name); } } });
+  ch.on("broadcast", { event: "kick" }, ({ payload: p }) => { if (p.pid === pid) { kicked = true; render(); } });
+  ch.on("broadcast", { event: "message" }, ({ payload: p }) => pop(p.text));
+  ch.on("broadcast", { event: "reset" }, () => { me = null; myVote = null; render(); });
+  ch.subscribe(status => {
+    $("net").textContent = status === "SUBSCRIBED" ? "● Connected" : status === "CLOSED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT" ? "Reconnecting…" : "Connecting…";
+    if (status === "SUBSCRIBED") { if (joined) send("join", { name }); else send("hello", {}); }
+  });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && joined) send("join", { name }); });
+  render();
+})();
+</script>
+</body>
+</html>
