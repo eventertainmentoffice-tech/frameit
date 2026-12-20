@@ -12,7 +12,6 @@
   body { background:radial-gradient(120% 70% at 50% 0%, #3a1680, var(--bg) 60%); color:#fff; font:17px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; min-height:100vh; min-height:100dvh;
     padding:max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); display:flex; flex-direction:column; }
   .gamelogo { display:block; width:min(66vw, 270px); margin:0 auto 2px; filter:drop-shadow(0 8px 16px rgba(0,0,0,.5)); }
-  .venue { display:block; width:min(30vw, 120px); margin:0 auto 4px; filter:drop-shadow(0 6px 12px rgba(0,0,0,.5)); }
   .brand { text-align:center; font-weight:900; letter-spacing:.06em; font-size:30px; line-height:1; margin:4px 0 2px;
     background:linear-gradient(90deg, var(--pink), var(--yel)); -webkit-background-clip:text; background-clip:text; color:transparent; }
   .room { text-align:center; font-size:12px; letter-spacing:.2em; color:#b9a8e8; margin-bottom:12px; }
@@ -46,7 +45,6 @@
 </style>
 </head>
 <body>
-<img class="venue" src="venue-logo.png" alt="That Game Show Place">
 <img class="gamelogo" src="op-logo.png" alt="OPINIONATED">
 <div class="room" id="roomTxt"></div>
 <main id="app"></main>
@@ -65,7 +63,7 @@
   $("roomTxt").textContent = "ROOM " + room;
   const store = { get(k) { try { return localStorage.getItem("op." + room + "." + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem("op." + room + "." + k, v); } catch {} } };
   let pid = store.get("pid"); if (!pid) { pid = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); store.set("pid", pid); }
-  let name = store.get("name") || "", joined = !!name, S = null, me = null, myVote = null, kicked = false, localEnd = 0, tick = null;
+  let name = store.get("name") || "", joined = !!name, S = null, me = null, myVote = null, kicked = false, localEnd = 0, tick = null, revealAt = 0;
   const sb = window.supabase.createClient(SB_URL, SB_KEY, { realtime: { params: { eventsPerSecond: 20 } } });
   const ch = sb.channel("op-" + room, { config: { broadcast: { self: false } } });
   const send = (event, payload) => ch.send({ type: "broadcast", event, payload: { pid, ...payload } });
@@ -97,6 +95,9 @@
       const upd = () => { const left = Math.max(0, localEnd - Date.now()); const s = $("secs"); if (!s) return; s.textContent = Math.ceil(left / 1000) + " sec"; $("barI").style.width = (S.dur ? left / S.dur * 100 : 0) + "%"; };
       upd(); tick = setInterval(upd, 200); return; }
     if (ph === "closed") { app.innerHTML = `<div class="card center"><div class="q">${esc(q.text)}</div><p class="big">⏱ Time's up!</p><p class="muted">The votes are being counted…</p>${stats()}</div>`; return; }
+    if (ph === "results" && revealAt > Date.now()) {
+      app.innerHTML = `<div class="card center"><div class="q">${esc(q.text)}</div><p class="big">👀 Eyes on the big screen!</p><p class="muted">The results are coming in…</p></div>`;
+      tick = setTimeout(render, revealAt - Date.now() + 50); return; }
     if (ph === "results") {
       const r = S.res || {}, mine = myVote && myVote.qid === q.id ? myVote.c : null, L = me && me.last && me.last.qid === q.id ? me.last : null;
       let head = `<p class="big">No vote this time</p>`;
@@ -108,7 +109,7 @@
         ${r.maj && r.maj.length ? `<p class="muted">Majority: <b style="color:#fff">${r.maj.map(i => esc(q.choices[i])).join(" & ")}</b></p>` : ""}${stats()}</div>`; return; }
     app.innerHTML = `<div class="card center"><h2>${esc(name)}</h2><p class="muted">Watch the big screen!</p>${stats()}</div>`;
   }
-  ch.on("broadcast", { event: "state" }, ({ payload: p }) => { if (p.left != null) localEnd = Date.now() + p.left; const was = S && S.phase; S = p; if (p.phase === "vote" && was !== "vote" && navigator.vibrate) navigator.vibrate([60, 60, 60]); render(); });
+  ch.on("broadcast", { event: "state" }, ({ payload: p }) => { if (p.left != null) localEnd = Date.now() + p.left; const was = S && S.phase; S = p; revealAt = p.phase === "results" ? Date.now() + (p.rv || 0) : 0; if (p.phase === "vote" && was !== "vote" && navigator.vibrate) navigator.vibrate([60, 60, 60]); render(); });
   ch.on("broadcast", { event: "scores" }, ({ payload: p }) => { const m = p.s && p.s[pid]; if (m) { me = { s: m[0], r: m[1], last: m[2] || null, out: !!m[3] }; render(); } });
   ch.on("broadcast", { event: "who" }, ({ payload: p }) => { if (joined && p.pid === pid) { if (p.name) { name = p.name; store.set("name", name); } } });
   ch.on("broadcast", { event: "kick" }, ({ payload: p }) => { if (p.pid === pid) { kicked = true; render(); } });
